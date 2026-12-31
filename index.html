@@ -350,10 +350,19 @@
                     await setSoundEnabled(false);
                 }
             });
-            testChimeBtn.addEventListener("click", function () {
+            testChimeBtn.addEventListener("click", async function () {
                 stopSimulation();
-                if (isChiming) stopChimeSequence();
-                else startChimeSequence(false);
+                if (isChiming) {
+                    stopChimeSequence();
+                    return;
+                }
+                if (!isSoundEnabled) {
+                    const ready = await setSoundEnabled(true);
+                    if (!ready) return;
+                } else if (!await unlockAudio()) {
+                    return;
+                }
+                startChimeSequence(false);
             });
             simNewYearBtn.addEventListener("click", async function () {
                 if (isSimulating) {
