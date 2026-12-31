@@ -204,7 +204,7 @@
                     soundDot.classList.add("on");
                     soundBtnText.textContent = "正在啟用音效…";
                     const ready = await unlockAudio();
-                    soundBtnText.textContent = ready ? "音效已啟用" : "點此重新啟用音效";
+                    soundBtnText.textContent = ready ? ("音效已啟用（" + audioCtx.state + "）") : "點此重新啟用音效";
                     if (!ready) {
                         isSoundEnabled = false;
                         toggleSoundBtn.classList.remove("active-sound");
@@ -223,6 +223,10 @@
                     if (!audioCtx || audioCtx.state !== "running") {
                         if (!await unlockAudio()) return;
                     }
+                    if (!masterGain || !audioCtx || audioCtx.state !== "running") {
+                        soundBtnText.textContent = "音訊未啟動：" + (audioCtx ? audioCtx.state : "unavailable");
+                        return;
+                    }
                     const now = audioCtx.currentTime;
                     const partials = [
                         { freq: 523.25, amp: 0.80, decay: 1.85, type: "sine" },
@@ -234,7 +238,7 @@
                     bellBus.gain.setValueAtTime(0.001, now);
                     bellBus.gain.linearRampToValueAtTime(1.0, now + 0.005);
                     bellBus.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
-                    bellBus.connect(compressorNode);
+                    bellBus.connect(masterGain);
                     partials.forEach(function (p) {
                         const osc = audioCtx.createOscillator();
                         const gain = audioCtx.createGain();
@@ -257,7 +261,7 @@
                     strikeGain.gain.setValueAtTime(0.55, now);
                     strikeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
                     strikeOsc.connect(strikeGain);
-                    strikeGain.connect(compressorNode);
+                    strikeGain.connect(masterGain);
                     strikeOsc.start(now);
                     strikeOsc.stop(now + 0.09);
                 } catch (err) {
