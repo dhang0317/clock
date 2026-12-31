@@ -257,6 +257,7 @@
                     strikeGain.gain.setValueAtTime(0.55, now);
                     strikeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
                     strikeOsc.connect(strikeGain);
+                    strikeGain.connect(compressorNode);
                     strikeOsc.start(now);
                     strikeOsc.stop(now + 0.09);
                 } catch (err) {
@@ -286,10 +287,14 @@
                 simBtnText.textContent = "模擬跨年 (倒數5秒)";
             }
 
-            function startChimeSequence(isRealMidnight) {
+            async function startChimeSequence(isRealMidnight) {
                 if (isChiming) stopChimeSequence();
-                if (!isSoundEnabled) setSoundEnabled(true);
-                else unlockAudio();
+                const audioReady = isSoundEnabled
+                    ? await unlockAudio()
+                    : await setSoundEnabled(true);
+                if (!audioReady) {
+                    console.warn("鐘聲未能啟用；本次只播放視覺倒數效果。");
+                }
                 isChiming = true;
                 testBtnText.textContent = "停止鐘聲";
                 chimeCounter.classList.add("visible");
@@ -301,7 +306,7 @@
                     const timer = setTimeout(function () {
                         chimeCounterText.textContent = "鐘聲 " + (i + 1) + " / " + TOTAL_CHIMES;
                         spawnRipple();
-                        if (isSoundEnabled) playSingleBell();
+                        if (isSoundEnabled && audioReady) playSingleBell();
                         clockTimeEl.classList.add("chime-pulse");
                         setTimeout(function () { clockTimeEl.classList.remove("chime-pulse"); }, 240);
                         if (i === TOTAL_CHIMES - 1) {
