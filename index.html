@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>跨年鐘聲時鐘</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            width: 100%; height: 100%; overflow: hidden; background-color: #050508; color: #f4f4f6;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+            -webkit-font-smoothing: antialiased; user-select: none;
+        }
+        .ambient-bg {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none;
+            background: radial-gradient(circle at 50% 46%, rgba(34, 38, 54, 0.5) 0%, rgba(10, 11, 18, 0.94) 55%, #050508 100%);
+        }
+        #rippleContainer { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+        .bell-ripple {
+            position: absolute; top: 50%; left: 50%; width: 180px; height: 180px; border-radius: 50%;
+            border: 2px solid rgba(253, 224, 155, 0.65);
+            box-shadow: 0 0 36px rgba(251, 191, 36, 0.25), inset 0 0 24px rgba(253, 224, 155, 0.15);
+            transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; pointer-events: none;
+            animation: rippleExpand 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes rippleExpand {
+            0% { transform: translate(-50%, -50%) scale(0.35); opacity: 0.9; }
+            100% { transform: translate(-50%, -50%) scale(6.5); opacity: 0; }
+        }
+        main.clock-stage {
+            position: fixed; inset: 0; z-index: 2; pointer-events: none; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center; padding: 24px 20px 130px;
+        }
+        #clockDate {
+            font-size: clamp(0.95rem, 2.2vw, 1.35rem); font-weight: 300; letter-spacing: 0.22em;
+            color: rgba(212, 212, 216, 0.78); margin-bottom: 18px;
+        }
+        #clockTime {
+            font-size: clamp(3.4rem, 15.5vw, 11.5rem); font-weight: 600; line-height: 1.05; letter-spacing: 0.04em;
+            font-variant-numeric: tabular-nums; color: #ffffff; text-shadow: 0 0 42px rgba(255, 255, 255, 0.12);
+            transition: transform 0.2s ease, text-shadow 0.3s ease;
+        }
+        #clockTime.chime-pulse { transform: scale(1.022); text-shadow: 0 0 56px rgba(253, 224, 155, 0.45); }
+        #countdownHint {
+            margin-top: 20px; font-size: clamp(0.85rem, 1.8vw, 1.05rem); letter-spacing: 0.18em;
+            font-variant-numeric: tabular-nums; color: rgba(253, 230, 138, 0.65); min-height: 1.4em;
+        }
+        #chimeCounter {
+            margin-top: 14px; display: inline-flex; align-items: center; gap: 10px;
+            font-size: clamp(0.9rem, 2vw, 1.15rem); letter-spacing: 0.28em; color: #fde68a;
+            opacity: 0; transform: translateY(6px); transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        #chimeCounter.visible { opacity: 1; transform: translateY(0); }
+        .pulse-dot {
+            width: 8px; height: 8px; border-radius: 50%; background-color: #fbbf24; box-shadow: 0 0 12px #fbbf24;
+        }
+        #greetingBanner {
+            margin-top: 18px; font-size: clamp(1.35rem, 3.6vw, 2.3rem); font-weight: 400; letter-spacing: 0.32em;
+            color: #fef3c7; text-shadow: 0 0 28px rgba(251, 191, 36, 0.55);
+            opacity: 0; transform: translateY(10px); transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        #greetingBanner.visible { opacity: 1; transform: translateY(0); }
+        #controlsBar {
+            position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 9999; pointer-events: auto;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px;
+            width: min(94vw, 880px); padding: 10px 14px; border-radius: 20px;
+            background: rgba(15, 17, 26, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+        }
+        .ctrl-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px;
+            border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08);
+            color: #f4f4f5; font-size: 0.9rem; font-weight: 500; letter-spacing: 0.04em; cursor: pointer;
+            touch-action: manipulation; transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+            white-space: nowrap;
+        }
+        .ctrl-btn:hover { background: rgba(255, 255, 255, 0.16); }
+        .ctrl-btn:active { transform: scale(0.96); }
+        .ctrl-btn.primary { background: rgba(251, 191, 36, 0.22); border-color: rgba(253, 224, 155, 0.48); color: #fef3c7; }
+        .ctrl-btn.primary:hover { background: rgba(251, 191, 36, 0.34); }
+        .ctrl-btn.active-sound { background: rgba(52, 211, 153, 0.18); border-color: rgba(110, 231, 183, 0.45); color: #d1fae5; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background-color: #9ca3af; flex-shrink: 0; }
+        .status-dot.on { background-color: #34d399; box-shadow: 0 0 10px #34d399; }
+        .volume-group {
+            display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05);
+            color: #e4e4e7; font-size: 0.85rem; font-variant-numeric: tabular-nums;
+        }
+        #volumeSlider { width: 88px; height: 6px; accent-color: #fbbf24; cursor: pointer; touch-action: manipulation; }
+        @media (max-width: 640px) {
+            main.clock-stage { padding-bottom: 200px; }
+            #controlsBar { bottom: 14px; padding: 10px; gap: 8px; border-radius: 16px; }
+            .ctrl-btn { font-size: 0.84rem; padding: 0 12px; }
+            #volumeSlider { width: 72px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-bg" aria-hidden="true"></div>
+    <div id="rippleContainer" aria-hidden="true"></div>
+    <main class="clock-stage">
+        <div id="clockDate">2026年12月31日 星期四</div>
+        <div id="clockTime">23:25:00</div>
+        <div id="countdownHint">距離 2027 跨年還有 00:00:00</div>
+        <div id="chimeCounter"><span class="pulse-dot"></span><span id="chimeCounterText">鐘聲 1 / 12</span></div>
+        <div id="greetingBanner">2027 新年快樂</div>
+    </main>
+    <footer id="controlsBar" role="region" aria-label="時鐘與音效控制">
+        <button id="toggleSoundBtn" class="ctrl-btn" type="button"><span id="soundDot" class="status-dot"></span><span id="soundBtnText">啟用音效</span></button>
+        <button id="testChimeBtn" class="ctrl-btn primary" type="button"><span id="testBtnText">試聽 12 響 (1秒/下)</span></button>
+        <button id="simNewYearBtn" class="ctrl-btn" type="button"><span id="simBtnText">模擬跨年 (倒數5秒)</span></button>
+        <div class="volume-group"><span>音量</span><input id="volumeSlider" type="range" min="0" max="100" value="100" aria-label="鐘聲音量"><span id="volumeValue">100%</span></div>
+        <button id="fullscreenBtn" class="ctrl-btn" type="button"><span id="fsBtnText">全螢幕</span></button>
+    </footer>
+    <script>
+        (function () {
+            "use strict";
+            const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+            const TOTAL_CHIMES = 12;
+            const CHIME_INTERVAL_MS = 1000;
+            const clockDateEl = document.getElementById("clockDate");
+            const clockTimeEl = document.getElementById("clockTime");
+            const countdownHintEl = document.getElementById("countdownHint");
+            const rippleContainer = document.getElementById("rippleContainer");
+            const chimeCounter = document.getElementById("chimeCounter");
+            const chimeCounterText = document.getElementById("chimeCounterText");
+            const greetingBanner = document.getElementById("greetingBanner");
+            const toggleSoundBtn = document.getElementById("toggleSoundBtn");
+            const soundDot = document.getElementById("soundDot");
+            const soundBtnText = document.getElementById("soundBtnText");
+            const testChimeBtn = document.getElementById("testChimeBtn");
+            const testBtnText = document.getElementById("testBtnText");
+            const simNewYearBtn = document.getElementById("simNewYearBtn");
+            const simBtnText = document.getElementById("simBtnText");
+            const volumeSlider = document.getElementById("volumeSlider");
+            const volumeValue = document.getElementById("volumeValue");
+            const fullscreenBtn = document.getElementById("fullscreenBtn");
+            const fsBtnText = document.getElementById("fsBtnText");
+            let audioCtx = null;
+            let compressorNode = null;
+            let masterGain = null;
+            let isSoundEnabled = false;
+            let currentVolume = 1.0;
+            let isChiming = false;
+            let chimeTimers = [];
+            let isSimulating = false;
+            let simTimer = null;
+            let simSecondsLeft = 0;
+            let lastTriggeredYear = null;
+
+            function padZero(num) { return String(num).padStart(2, "0"); }
+
+            function initAudio() {
+                try {
+                    if (!audioCtx) {
+                        const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+                        if (!AudioCtxClass) return false;
+                        audioCtx = new AudioCtxClass();
+                        compressorNode = audioCtx.createDynamicsCompressor();
+                        compressorNode.threshold.setValueAtTime(-16, audioCtx.currentTime);
+                        compressorNode.knee.setValueAtTime(12, audioCtx.currentTime);
+                        compressorNode.ratio.setValueAtTime(6, audioCtx.currentTime);
+                        compressorNode.attack.setValueAtTime(0.003, audioCtx.currentTime);
+                        compressorNode.release.setValueAtTime(0.18, audioCtx.currentTime);
+                        masterGain = audioCtx.createGain();
+                        masterGain.gain.value = currentVolume * 1.1;
+                        compressorNode.connect(masterGain);
+                        masterGain.connect(audioCtx.destination);
+                    }
+                    if (audioCtx.state === "suspended") audioCtx.resume().catch(function () {});
+                    return true;
+                } catch (err) {
+                    console.warn("音訊初始化失敗:", err);
+                    return false;
+                }
+            }
+
+            function setSoundEnabled(enabled) {
+                isSoundEnabled = enabled;
+                if (enabled) {
+                    initAudio();
+                    toggleSoundBtn.classList.add("active-sound");
+                    soundDot.classList.add("on");
+                    soundBtnText.textContent = "音效已啟用";
+                } else {
+                    toggleSoundBtn.classList.remove("active-sound");
+                    soundDot.classList.remove("on");
+                    soundBtnText.textContent = "啟用音效";
+                }
+            }
+
+            function playSingleBell() {
+                try {
+                    if (!initAudio() || !audioCtx || !compressorNode) return;
+                    if (audioCtx.state === "suspended") audioCtx.resume().catch(function () {});
+                    const now = audioCtx.currentTime;
+                    const partials = [
+                        { freq: 523.25, amp: 0.80, decay: 1.85, type: "sine" },
+                        { freq: 1046.50, amp: 0.62, decay: 1.35, type: "sine" },
+                        { freq: 1567.98, amp: 0.42, decay: 1.05, type: "triangle" },
+                        { freq: 2093.00, amp: 0.30, decay: 0.80, type: "sine" }
+                    ];
+                    const bellBus = audioCtx.createGain();
+                    bellBus.gain.setValueAtTime(0.001, now);
+                    bellBus.gain.linearRampToValueAtTime(1.0, now + 0.005);
+                    bellBus.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
+                    bellBus.connect(compressorNode);
+                    partials.forEach(function (p) {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = p.type;
+                        osc.frequency.setValueAtTime(p.freq, now);
+                        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.999, now + p.decay);
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(p.amp, now + 0.004);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + p.decay);
+                        osc.connect(gain);
+                        gain.connect(bellBus);
+                        osc.start(now);
+                        osc.stop(now + p.decay + 0.08);
+                    });
+                    const strikeOsc = audioCtx.createOscillator();
+                    const strikeGain = audioCtx.createGain();
+                    strikeOsc.type = "triangle";
+                    strikeOsc.frequency.setValueAtTime(1568, now);
+                    strikeOsc.frequency.exponentialRampToValueAtTime(523.25, now + 0.06);
+                    strikeGain.gain.setValueAtTime(0.55, now);
+                    strikeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+                    strikeOsc.connect(strikeGain);
+                    strikeGain.connect(compressorNode);
+                    strikeOsc.start(now);
+                    strikeOsc.stop(now + 0.09);
+                } catch (err) {
+                    console.warn("播放鐘聲失敗:", err);
+                }
+            }
+
+            function spawnRipple() {
+                const ripple = document.createElement("div");
+                ripple.className = "bell-ripple";
+                rippleContainer.appendChild(ripple);
+                setTimeout(function () { ripple.remove(); }, 2500);
+            }
+
+            function stopChimeSequence() {
+                chimeTimers.forEach(clearTimeout);
+                chimeTimers = [];
+                isChiming = false;
+                testBtnText.textContent = "試聽 12 響 (1秒/下)";
+                chimeCounter.classList.remove("visible");
+            }
+
+            function stopSimulation() {
+                if (simTimer) { clearInterval(simTimer); simTimer = null; }
+                isSimulating = false;
+                simBtnText.textContent = "模擬跨年 (倒數5秒)";
+            }
+
+            function startChimeSequence(isRealMidnight) {
+                if (isChiming) stopChimeSequence();
+                if (!isSoundEnabled) setSoundEnabled(true);
+                else initAudio();
+                isChiming = true;
+                testBtnText.textContent = "停止鐘聲";
+                chimeCounter.classList.add("visible");
+                if (isRealMidnight) {
+                    greetingBanner.textContent = "2027 新年快樂";
+                    greetingBanner.classList.add("visible");
+                } else greetingBanner.classList.remove("visible");
+                for (let i = 0; i < TOTAL_CHIMES; i++) {
+                    const timer = setTimeout(function () {
+                        chimeCounterText.textContent = "鐘聲 " + (i + 1) + " / " + TOTAL_CHIMES;
+                        spawnRipple();
+                        if (isSoundEnabled) playSingleBell();
+                        clockTimeEl.classList.add("chime-pulse");
+                        setTimeout(function () { clockTimeEl.classList.remove("chime-pulse"); }, 240);
+                        if (i === TOTAL_CHIMES - 1) {
+                            const endTimer = setTimeout(stopChimeSequence, 1600);
+                            chimeTimers.push(endTimer);
+                        }
+                    }, i * CHIME_INTERVAL_MS);
+                    chimeTimers.push(timer);
+                }
+            }
+
+            function updateClock() {
+                if (isSimulating) return;
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = now.getMonth() + 1;
+                const date = now.getDate();
+                const day = WEEKDAYS[now.getDay()];
+                const hours = now.getHours();
+                const minutes = now.getMinutes();
+                const seconds = now.getSeconds();
+                clockDateEl.textContent = year + "年" + month + "月" + date + "日 " + day;
+                clockTimeEl.textContent = padZero(hours) + ":" + padZero(minutes) + ":" + padZero(seconds);
+                const target = new Date("2027-01-01T00:00:00");
+                const diffMs = target - now;
+                if (diffMs > 0) {
+                    const totalSec = Math.floor(diffMs / 1000);
+                    const d = Math.floor(totalSec / 86400);
+                    const h = Math.floor((totalSec % 86400) / 3600);
+                    const m = Math.floor((totalSec % 3600) / 60);
+                    const s = totalSec % 60;
+                    const dayText = d > 0 ? d + "天 " : "";
+                    countdownHintEl.textContent = "距離 2027 跨年還有 " + dayText + padZero(h) + ":" + padZero(m) + ":" + padZero(s);
+                } else countdownHintEl.textContent = "2027 新年快樂";
+                if (month === 1 && date === 1 && hours === 0 && minutes === 0 && seconds === 0 && lastTriggeredYear !== year) {
+                    lastTriggeredYear = year;
+                    startChimeSequence(true);
+                }
+            }
+
+            toggleSoundBtn.addEventListener("click", function () {
+                if (!isSoundEnabled) { setSoundEnabled(true); playSingleBell(); }
+                else setSoundEnabled(false);
+            });
+            testChimeBtn.addEventListener("click", function () {
+                stopSimulation();
+                if (isChiming) stopChimeSequence();
+                else startChimeSequence(false);
+            });
+            simNewYearBtn.addEventListener("click", function () {
+                if (isSimulating) {
+                    stopSimulation();
+                    greetingBanner.classList.remove("visible");
+                    updateClock();
+                    return;
+                }
+                if (isChiming) stopChimeSequence();
+                setSoundEnabled(true);
+                isSimulating = true;
+                simSecondsLeft = 5;
+                simBtnText.textContent = "切回真實時間";
+                greetingBanner.classList.remove("visible");
+                function tickSim() {
+                    if (simSecondsLeft > 0) {
+                        clockDateEl.textContent = "2026年12月31日 星期四 (模擬跨年)";
+                        clockTimeEl.textContent = "23:59:" + padZero(60 - simSecondsLeft);
+                        countdownHintEl.textContent = "距離 2027 跨年還有 00:00:" + padZero(simSecondsLeft);
+                        simSecondsLeft -= 1;
+                    } else {
+                        stopSimulation();
+                        clockDateEl.textContent = "2027年1月1日 星期五";
+                        clockTimeEl.textContent = "00:00:00";
+                        countdownHintEl.textContent = "2027 新年快樂";
+                        startChimeSequence(true);
+                    }
+                }
+                tickSim();
+                simTimer = setInterval(tickSim, 1000);
+            });
+            volumeSlider.addEventListener("input", function () {
+                const val = Number(volumeSlider.value);
+                currentVolume = val / 100;
+                volumeValue.textContent = val + "%";
+                if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(currentVolume * 1.1, audioCtx.currentTime, 0.02);
+            });
+            fullscreenBtn.addEventListener("click", function () {
+                if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {});
+                else document.exitFullscreen().catch(function () {});
+            });
+            document.addEventListener("fullscreenchange", function () {
+                fsBtnText.textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕";
+            });
+            updateClock();
+            setInterval(updateClock, 250);
+        })();
+    </script>
+</body>
+</html>
