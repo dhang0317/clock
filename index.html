@@ -1,109 +1,133 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-  <meta name="theme-color" content="#050505">
-  <title>翻頁日曆時鐘</title>
-  <style>
-    :root { color-scheme: dark; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; min-height: 100%; background: #050505; color: #fff; }
-    body {
-      min-height: 100svh; display: grid; place-items: center; overflow: hidden;
-      padding: 28px 18px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    .clock {
-      width: min(100%, 980px); display: flex; flex-direction: column;
-      align-items: center; text-align: center; gap: clamp(22px, 5vh, 48px);
-    }
-    .eyebrow { font-size: 12px; letter-spacing: .42em; color: #888; text-transform: uppercase; }
-    .calendar {
-      width: min(100%, 560px); position: relative; perspective: 1100px;
-      border: 1px solid #444; background: #0b0b0b;
-      box-shadow: 0 28px 90px rgba(0,0,0,.65);
-    }
-    .calendar::before, .calendar::after {
-      content: ""; position: absolute; left: 0; right: 0; height: 1px; background: #333;
-    }
-    .calendar::before { top: 14px; }
-    .calendar::after { bottom: 14px; }
-    .calendar-top {
-      padding: clamp(30px, 6vw, 48px) 20px 18px;
-      border-bottom: 1px solid #333; color: #aaa;
-      font-size: clamp(13px, 2vw, 16px); letter-spacing: .34em;
-    }
-    .date-number {
-      position: relative; padding: clamp(18px, 5vw, 34px) 12px;
-      font-size: clamp(110px, 28vw, 230px); line-height: .92;
-      font-weight: 200; letter-spacing: -.075em; font-variant-numeric: tabular-nums;
-      text-shadow: 0 2px 0 #333;
-    }
-    .date-number.flip { animation: pageFlip .48s cubic-bezier(.2,.7,.2,1); transform-origin: center 52%; }
-    @keyframes pageFlip {
-      0% { transform: rotateX(0); filter: brightness(1); }
-      45% { transform: rotateX(-78deg); filter: brightness(.55); }
-      100% { transform: rotateX(0); filter: brightness(1); }
-    }
-    .calendar-bottom {
-      border-top: 1px solid #333; padding: 20px;
-      font-size: clamp(14px, 2.5vw, 19px); letter-spacing: .3em; color: #ddd;
-    }
-    .time {
-      font-size: clamp(42px, 11vw, 92px); font-weight: 200; letter-spacing: .08em;
-      font-variant-numeric: tabular-nums; white-space: nowrap;
-    }
-    .time .colon { display: inline-block; padding: 0 .02em; animation: blink 1s steps(2, start) infinite; }
-    @keyframes blink { to { opacity: .25; } }
-    .year { color: #777; font-size: clamp(13px, 2vw, 16px); letter-spacing: .42em; }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#050505">
+<title>翻頁鐘</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; min-height: 100%; background: #050505; color: #fff; }
+  body {
+    min-height: 100svh; display: grid; place-items: center; overflow: hidden;
+    padding: 20px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { width: min(100%, 1120px); display: grid; gap: clamp(24px, 5vh, 52px); justify-items: center; }
+  .caption { color: #777; font-size: 11px; letter-spacing: .48em; }
+  .flip-clock {
+    width: 100%; display: flex; justify-content: center; align-items: center;
+    gap: clamp(5px, 1.4vw, 16px); perspective: 1000px;
+  }
+  .group { display: flex; gap: clamp(3px, .7vw, 8px); }
+  .digit {
+    position: relative; width: clamp(48px, 13.3vw, 142px);
+    height: clamp(72px, 19vw, 190px); background: #171717;
+    border-radius: 5px; overflow: hidden;
+    box-shadow: 0 12px 35px rgba(0,0,0,.6), inset 0 1px 0 #333;
+    font-size: clamp(58px, 15vw, 158px); font-weight: 500;
+    line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .digit::after {
+    content: ""; position: absolute; z-index: 5; left: 0; right: 0; top: 50%;
+    height: 2px; background: #050505; box-shadow: 0 1px 0 rgba(255,255,255,.12);
+  }
+  .upper, .lower, .flap {
+    position: absolute; left: 0; width: 100%; height: 50%;
+    display: flex; justify-content: center; overflow: hidden;
+    background: linear-gradient(#242424, #171717); color: #f8f8f8;
+  }
+  .upper { top: 0; align-items: flex-start; padding-top: .04em; }
+  .lower { bottom: 0; align-items: flex-end; padding-bottom: .04em; background: linear-gradient(#151515, #202020); }
+  .upper span, .lower span, .flap span { line-height: 1; }
+  .flap {
+    z-index: 4; top: 0; height: 50%; align-items: flex-start; padding-top: .04em;
+    transform-origin: bottom; backface-visibility: hidden;
+    background: linear-gradient(#292929, #171717);
+  }
+  .digit.flip .flap { animation: flipDown .28s ease-in forwards; }
+  @keyframes flipDown {
+    0% { transform: rotateX(0); filter: brightness(1); }
+    100% { transform: rotateX(-90deg); filter: brightness(.55); }
+  }
+  .separator {
+    color: #eee; font-size: clamp(38px, 9vw, 94px); font-weight: 300;
+    line-height: 1; transform: translateY(-.04em); opacity: .85;
+  }
+  .date { color: #aaa; font-size: clamp(12px, 2vw, 16px); letter-spacing: .32em; }
+  @media (max-width: 430px) {
+    .digit { width: 13vw; height: 18vw; font-size: 14.5vw; }
+    .group { gap: 2px; }
+    .flip-clock { gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .digit.flip .flap { animation-duration: .01ms; } }
+</style>
 </head>
 <body>
-  <main class="clock" aria-label="即時翻頁日曆時鐘">
-    <div class="eyebrow">THE DAILY FLIP CALENDAR</div>
-    <section class="calendar" aria-live="off">
-      <div class="calendar-top" id="weekday">星期四</div>
-      <div class="date-number" id="day">31</div>
-      <div class="calendar-bottom" id="month">DECEMBER · 十二月</div>
-    </section>
-    <div class="time" id="time">23<span class="colon">:</span>59<span class="colon">:</span>59</div>
-    <div class="year" id="year">2026</div>
-  </main>
-  <script>
-    (() => {
-      const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-      const months = ["JANUARY · 一月", "FEBRUARY · 二月", "MARCH · 三月", "APRIL · 四月", "MAY · 五月", "JUNE · 六月", "JULY · 七月", "AUGUST · 八月", "SEPTEMBER · 九月", "OCTOBER · 十月", "NOVEMBER · 十一月", "DECEMBER · 十二月"];
-      const weekdayEl = document.getElementById("weekday");
-      const dayEl = document.getElementById("day");
-      const monthEl = document.getElementById("month");
-      const timeEl = document.getElementById("time");
-      const yearEl = document.getElementById("year");
-      let previousDay = "";
-      const pad = n => String(n).padStart(2, "0");
-      function update() {
-        const now = new Date();
-        const day = pad(now.getDate());
-        weekdayEl.textContent = weekdays[now.getDay()];
-        monthEl.textContent = months[now.getMonth()];
-        yearEl.textContent = now.getFullYear();
-        if (day !== previousDay) {
-          dayEl.textContent = day;
-          dayEl.classList.remove("flip");
-          void dayEl.offsetWidth;
-          dayEl.classList.add("flip");
-          previousDay = day;
-        }
-        timeEl.innerHTML = pad(now.getHours()) + '<span class="colon">:</span>' +
-          pad(now.getMinutes()) + '<span class="colon">:</span>' + pad(now.getSeconds());
-      }
-      update();
-      setInterval(update, 250);
-    })();
-  </script>
+<main aria-label="即時翻頁鐘">
+  <div class="caption">FLIP CLOCK</div>
+  <section class="flip-clock" aria-label="目前時間">
+    <div class="group" id="hours"></div>
+    <span class="separator">:</span>
+    <div class="group" id="minutes"></div>
+    <span class="separator">:</span>
+    <div class="group" id="seconds"></div>
+  </section>
+  <div class="date" id="date"></div>
+</main>
+<script>
+(() => {
+  const groups = {
+    hours: document.getElementById("hours"),
+    minutes: document.getElementById("minutes"),
+    seconds: document.getElementById("seconds")
+  };
+  const dateEl = document.getElementById("date");
+  const pad = n => String(n).padStart(2, "0");
+  const previous = {};
+  function createDigit(container, digit) {
+    const el = document.createElement("div");
+    el.className = "digit";
+    el.innerHTML = '<div class="upper"><span>' + digit + '</span></div>' +
+      '<div class="lower"><span>' + digit + '</span></div>' +
+      '<div class="flap"><span>' + digit + '</span></div>';
+    container.appendChild(el);
+    return el;
+  }
+  Object.keys(groups).forEach(key => {
+    previous[key] = [];
+    for (let i = 0; i < 2; i++) previous[key].push(createDigit(groups[key], "0"));
+  });
+  function setDigit(el, value) {
+    const upper = el.querySelector(".upper span");
+    const lower = el.querySelector(".lower span");
+    const flap = el.querySelector(".flap span");
+    if (upper.textContent === value) return;
+    upper.textContent = value;
+    flap.textContent = lower.textContent;
+    lower.textContent = value;
+    el.classList.remove("flip");
+    void el.offsetWidth;
+    el.classList.add("flip");
+    setTimeout(() => el.classList.remove("flip"), 300);
+  }
+  function update() {
+    const now = new Date();
+    const values = {
+      hours: pad(now.getHours()),
+      minutes: pad(now.getMinutes()),
+      seconds: pad(now.getSeconds())
+    };
+    Object.keys(values).forEach(key => {
+      [...values[key]].forEach((digit, i) => setDigit(previous[key][i], digit));
+    });
+    dateEl.textContent = now.getFullYear() + " · " + pad(now.getMonth() + 1) + " · " + pad(now.getDate()) +
+      "　" + ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][now.getDay()];
+  }
+  update();
+  setInterval(update, 200);
+})();
+</script>
 </body>
 </html>
